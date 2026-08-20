@@ -1,0 +1,223 @@
+<a class="skip-link" href="#maze-board">Skip to maze</a>
+
+<p-toolbar class="topbar">
+  <ng-template #start>
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <h1>Tilting Maze</h1>
+        <p class="tagline">Black and white physics</p>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #center>
+    <div class="live-stats" aria-live="polite">
+      <div class="metric">
+        <span class="metric-label">Time</span>
+        <span class="metric-value">{{ formatTime(elapsedMs) }}</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Best</span>
+        <span class="metric-value">
+          {{ modeStats.bestTimeMs === null ? '--' : formatTime(modeStats.bestTimeMs) }}
+        </span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Wins</span>
+        <span class="metric-value">{{ modeStats.wins }}/{{ modeStats.attempts }}</span>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #end>
+    <div class="toolbar-actions">
+      <p-button
+        [icon]="theme.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
+        [rounded]="true"
+        [text]="true"
+        [attr.aria-pressed]="theme.isDark()"
+        [pTooltip]="theme.isDark() ? 'Switch to light mode' : 'Switch to dark mode'"
+        tooltipPosition="bottom"
+        (onClick)="theme.toggle()"
+      />
+      <p-button
+        [icon]="audio.enabled() ? 'pi pi-volume-up' : 'pi pi-volume-off'"
+        [rounded]="true"
+        [text]="true"
+        [attr.aria-pressed]="audio.enabled()"
+        [pTooltip]="audio.enabled() ? 'Mute sounds' : 'Unmute sounds'"
+        tooltipPosition="bottom"
+        (onClick)="audio.toggle()"
+      />
+      <p-button
+        icon="pi pi-question"
+        [rounded]="true"
+        [text]="true"
+        pTooltip="How to play"
+        tooltipPosition="bottom"
+        ariaLabel="How to play"
+        (onClick)="helpVisible = true"
+      />
+    </div>
+  </ng-template>
+</p-toolbar>
+
+<main class="page">
+  <section class="panel controls" aria-label="Game controls">
+    <div class="live-stats mobile-stats">
+      <div class="metric">
+        <span class="metric-label">Time</span>
+        <span class="metric-value">{{ formatTime(elapsedMs) }}</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Best</span>
+        <span class="metric-value">
+          {{ modeStats.bestTimeMs === null ? '--' : formatTime(modeStats.bestTimeMs) }}
+        </span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Wins</span>
+        <span class="metric-value">{{ modeStats.wins }}/{{ modeStats.attempts }}</span>
+      </div>
+    </div>
+    <div class="control-row">
+      <p-tag
+        [value]="hardMode ? 'Hard' : 'Easy'"
+        [rounded]="true"
+        [severity]="hardMode ? 'contrast' : 'secondary'"
+      />
+      <p-selectbutton
+        [options]="difficulties"
+        [(ngModel)]="difficulty"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        aria-label="Difficulty"
+        (ngModelChange)="onDifficultyChange($event)"
+      />
+    </div>
+    <div class="control-row">
+      <p-button
+        [label]="status === 'paused' ? 'Resume' : 'Pause'"
+        [icon]="status === 'paused' ? 'pi pi-play' : 'pi pi-pause'"
+        [outlined]="true"
+        [disabled]="status !== 'playing' && status !== 'paused'"
+        (onClick)="togglePause()"
+      />
+      <p-button label="Reset" icon="pi pi-refresh" (onClick)="resetGame()" />
+    </div>
+  </section>
+
+  <section class="playfield">
+    <div
+      class="maze-sizer"
+      [style.width.px]="mazeWidth * mazeScale"
+      [style.height.px]="mazeHeight * mazeScale"
+    >
+      <div class="maze-frame" [style.transform]="'scale(' + mazeScale + ')'">
+        <div
+          id="maze-board"
+          class="maze"
+          role="img"
+          [attr.aria-label]="'Maze board, ' + statusLabel"
+          [class.won]="status === 'won'"
+          [style.transform]="
+            'rotateY(' + mazeRotateY + 'deg) rotateX(' + -mazeRotateX + 'deg)'
+          "
+        >
+          <div class="end" aria-hidden="true"></div>
+
+          @for (wall of walls; track $index) {
+            <div
+              class="wall"
+              [style.left.px]="wall.x"
+              [style.top.px]="wall.y"
+              [style.width.px]="wallW"
+              [style.height.px]="wall.length"
+              [style.transform]="wall.horizontal ? 'rotate(-90deg)' : 'rotate(0deg)'"
+            ></div>
+          }
+
+          @if (hardMode) {
+            @for (hole of holes; track $index) {
+              <div
+                class="pit"
+                [class.failed]="hole.hit"
+                [style.left.px]="hole.x"
+                [style.top.px]="hole.y"
+              ></div>
+            }
+          }
+
+          @for (ball of balls; track $index) {
+            <div class="ball" [style.left.px]="ball.x" [style.top.px]="ball.y"></div>
+          }
+        </div>
+      </div>
+
+      @if (status === 'paused' || status === 'won') {
+        <div class="pause-overlay" [class.win]="status === 'won'">
+          {{ status === 'paused' ? 'Paused' : isNewRecord ? 'New record' : 'Cleared' }}
+        </div>
+      }
+    </div>
+
+    <div class="side">
+      <div class="joystick" aria-hidden="true">
+        <div class="joystick-arrow up"></div>
+        <div class="joystick-arrow down"></div>
+        <div class="joystick-arrow right"></div>
+        <div class="joystick-arrow left"></div>
+        <button
+          type="button"
+          class="joystick-head"
+          [class.glowing]="status !== 'playing'"
+          [style.left.px]="joystickX"
+          [style.top.px]="joystickY"
+          [attr.aria-label]="
+            status === 'playing' ? 'Tilt control' : 'Start game and tilt the maze'
+          "
+          [pTooltip]="
+            status === 'playing'
+              ? 'Drag to tilt'
+              : 'Press, then drag to tilt. Arrow keys also work.'
+          "
+          tooltipPosition="top"
+          (pointerdown)="startFromPointer($event)"
+          (pointermove)="onPointerMove($event)"
+          (pointerup)="onPointerUp($event)"
+          (pointercancel)="onPointerUp($event)"
+        ></button>
+      </div>
+      <p class="status" role="status" aria-live="polite">{{ statusLabel }}</p>
+    </div>
+  </section>
+</main>
+
+<p-dialog
+  header="How to play"
+  [(visible)]="helpVisible"
+  [modal]="true"
+  [dismissableMask]="true"
+  [style]="{ width: 'min(32rem, 92vw)' }"
+>
+  <p>Tilt the board and roll every ball into the dashed circle. Hard mode adds pits.</p>
+  <ul>
+    <li><strong>Pointer:</strong> press the stick, then drag</li>
+    <li><strong>Arrows:</strong> tilt with the keyboard</li>
+    <li><strong>P</strong> pause or resume</li>
+    <li><strong>Space</strong> reset</li>
+    <li><strong>H / E</strong> hard or easy</li>
+    <li><strong>T</strong> theme, <strong>M</strong> mute</li>
+  </ul>
+  <p>
+    Original CodePen by
+    <a href="https://twitter.com/HunorBorbely" target="_blank" rel="noopener">Hunor Borbely</a>.
+    Physics walkthrough on
+    <a href="https://youtu.be/bTk6dcAckuI" target="_blank" rel="noopener">YouTube</a>.
+  </p>
+  <ng-template #footer>
+    <p-button label="Close" (onClick)="helpVisible = false" />
+  </ng-template>
+</p-dialog>

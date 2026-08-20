@@ -1,6 +1,6 @@
 # Tilting Maze
 
-Angular 20 + PrimeNG conversion of [Hunor Borbely's tilting maze](https://codepen.io/HunorMarton/pen/VwKwgxX). Roll every ball into the dashed circle by tilting the board.
+Angular 20 + PrimeNG
 
 The interface uses a black-and-white palette with full **light** and **dark** mode support.
 
@@ -86,6 +86,3 @@ dist/tilting-maze-game/browser
 
 That folder is what Vercel (and any static host) should publish.
 
-## Credits
-
-Physics and maze design by [Hunor Borbely](https://twitter.com/HunorBorbely). Walkthrough: [YouTube](https://youtu.be/bTk6dcAckuI).
